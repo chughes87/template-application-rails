@@ -52,16 +52,8 @@ class Auth::MockAdapter
       }
     end
 
-    existing_user = User.find_by(email: email)
-
-    uid = if existing_user
-            existing_user.uid
-    else
-            @uid_generator.call
-    end
-
     {
-      uid: uid,
+      uid: @uid_generator.call,
       provider: "mock",
       token: generate_token(email)
     }
