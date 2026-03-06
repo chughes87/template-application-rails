@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 class Auth::MockAdapter
+  PROVIDER_NAME = "mock"
+
   def initialize(uid_generator: -> { SecureRandom.uuid })
     @uid_generator = uid_generator
   end
 
   def self.provider_name
-    @@provider_name
+    PROVIDER_NAME
   end
 
   def create_account(email, password)
@@ -17,7 +19,7 @@ class Auth::MockAdapter
     {
       uid: @uid_generator.call,
       confirmation_channel: "EMAIL",
-      provider: "mock"
+      provider: PROVIDER_NAME
     }
   end
 
@@ -62,7 +64,7 @@ class Auth::MockAdapter
 
     {
       uid: uid,
-      provider: "mock",
+      provider: PROVIDER_NAME,
       token: generate_token(email)
     }
   end
@@ -92,7 +94,7 @@ class Auth::MockAdapter
 
     {
       uid: @uid_generator.call,
-      provider: "mock",
+      provider: PROVIDER_NAME,
       token: generate_token("challenge-user@example.com")
     }
   end
