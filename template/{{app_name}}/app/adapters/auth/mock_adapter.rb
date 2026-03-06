@@ -11,7 +11,7 @@ class Auth::MockAdapter
 
   def create_account(email, password)
     if email.include?("UsernameExists")
-      raise Auth::Errors::UsernameExists.new
+      raise Auth::Errors::UsernameExists
     end
 
     {
@@ -26,7 +26,7 @@ class Auth::MockAdapter
 
   def forgot_password(email)
     if email.include?("UsernameExists")
-      raise Auth::Errors::UsernameExists.new
+      raise Auth::Errors::UsernameExists
     end
 
     {
@@ -36,15 +36,15 @@ class Auth::MockAdapter
 
   def confirm_forgot_password(email, code, password)
     if code == "000001"
-      raise Auth::Errors::CodeMismatch.new
+      raise Auth::Errors::CodeMismatch
     end
   end
 
   def initiate_auth(email, password)
     if email.include?("unconfirmed")
-      raise Auth::Errors::UserNotConfirmed.new
+      raise Auth::Errors::UserNotConfirmed
     elsif password == "wrong"
-      raise Auth::Errors::InvalidCredentials.new
+      raise Auth::Errors::InvalidCredentials
     elsif email.include?("mfa")
       return {
         "challenge_name": "SOFTWARE_TOKEN_MFA",
@@ -78,7 +78,7 @@ class Auth::MockAdapter
 
   def verify_software_token(code, access_token)
     if code == "000001"
-      raise Auth::Errors::InvalidSoftwareToken.new
+      raise Auth::Errors::InvalidSoftwareToken
     end
   end
 
@@ -87,7 +87,7 @@ class Auth::MockAdapter
 
   def respond_to_auth_challenge(code, challenge)
     if code == "000001"
-      raise Auth::Errors::InvalidSoftwareToken.new
+      raise Auth::Errors::InvalidSoftwareToken
     end
 
     {
@@ -99,7 +99,7 @@ class Auth::MockAdapter
 
   def verify_account(email, code)
     if code == "000001"
-      raise Auth::Errors::CodeMismatch.new
+      raise Auth::Errors::CodeMismatch
     end
 
     {}
