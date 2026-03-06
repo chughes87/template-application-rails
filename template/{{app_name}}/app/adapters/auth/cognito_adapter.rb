@@ -23,123 +23,108 @@ class Auth::CognitoAdapter
   # Add a user to the Cognito user pool
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_AdminCreateUser.html
   def create_account(email, password)
-    begin
-      response = @client.sign_up(
-        client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
-        username: email,
-        password: password,
-        user_attributes: [
-          {
-            name: "email",
-            value: email
-          }
-        ]
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::UsernameExistsException,
-      Aws::CognitoIdentityProvider::Errors::InvalidPasswordException => e
-      raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::InvalidParameterException => e
-      # For some reason, Cognito raises InvalidParameterException when the password
-      # is a single character, instead of InvalidPasswordException.
-      raise Auth::Errors::InvalidPasswordFormat
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.sign_up(
+      client_id: @config.client_id,
+      secret_hash: get_secret_hash(email),
+      username: email,
+      password: password,
+      user_attributes: [
+        {
+          name: "email",
+          value: email
+        }
+      ]
+    )
 
     {
       uid: response.user_sub,
       confirmation_channel: response.code_delivery_details.delivery_medium,
       provider: @@provider_name
     }
+  rescue Aws::CognitoIdentityProvider::Errors::UsernameExistsException,
+    Aws::CognitoIdentityProvider::Errors::InvalidPasswordException => e
+    raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::InvalidParameterException => e
+    # For some reason, Cognito raises InvalidParameterException when the password
+    # is a single character, instead of InvalidPasswordException.
+    raise Auth::Errors::InvalidPasswordFormat
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ForgotPassword.html
   def forgot_password(email)
-    begin
-      response = @client.forgot_password(
-        client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
-        username: email
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.forgot_password(
+      client_id: @config.client_id,
+      secret_hash: get_secret_hash(email),
+      username: email
+    )
 
     {
       confirmation_channel: response.code_delivery_details.delivery_medium
     }
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ConfirmForgotPassword.html
   def confirm_forgot_password(email, code, password)
-    begin
-      @client.confirm_forgot_password(
-        client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
-        username: email,
-        confirmation_code: code,
-        password: password
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::CodeMismatchException,
-      Aws::CognitoIdentityProvider::Errors::ExpiredCodeException,
-      Aws::CognitoIdentityProvider::Errors::InvalidPasswordException,
-      Aws::CognitoIdentityProvider::Errors::UserNotConfirmedException => e
-        raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    @client.confirm_forgot_password(
+      client_id: @config.client_id,
+      secret_hash: get_secret_hash(email),
+      username: email,
+      confirmation_code: code,
+      password: password
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::CodeMismatchException,
+    Aws::CognitoIdentityProvider::Errors::ExpiredCodeException,
+    Aws::CognitoIdentityProvider::Errors::InvalidPasswordException,
+    Aws::CognitoIdentityProvider::Errors::UserNotConfirmedException => e
+      raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_AdminUpdateUserAttributes.html
   def change_email(uid, new_email)
-    begin
-      response = @client.admin_update_user_attributes(
-        user_pool_id: @config.user_pool_id,
-        username: uid,
-        user_attributes: [
-          {
-            name: "email",
-            value: new_email
-          },
-          # Since we don't store the user's access token after they authenticate,
-          # we can't use update_user_attributes, which includes an email verification
-          # step (via verify_user_attribute). For now, we don't include a verification step
-          # when changing email. If we want that, we need to find a way to store the user's
-          # access token and keep it fresh.
-          {
-            name: "email_verified",
-            value: "true"
-          }
-        ]
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::AliasExistsException,
-      Aws::CognitoIdentityProvider::Errors::UsernameExistsException => e
-        raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.admin_update_user_attributes(
+      user_pool_id: @config.user_pool_id,
+      username: uid,
+      user_attributes: [
+        {
+          name: "email",
+          value: new_email
+        },
+        # Since we don't store the user's access token after they authenticate,
+        # we can't use update_user_attributes, which includes an email verification
+        # step (via verify_user_attribute). For now, we don't include a verification step
+        # when changing email. If we want that, we need to find a way to store the user's
+        # access token and keep it fresh.
+        {
+          name: "email_verified",
+          value: "true"
+        }
+      ]
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::AliasExistsException,
+    Aws::CognitoIdentityProvider::Errors::UsernameExistsException => e
+      raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_InitiateAuth.html
   def initiate_auth(email, password)
-    begin
-      response = @client.admin_initiate_auth(
-        user_pool_id: @config.user_pool_id,
-        client_id: @config.client_id,
-        auth_flow: "ADMIN_USER_PASSWORD_AUTH",
-        auth_parameters: {
-          "USERNAME" => email,
-          "PASSWORD" => password,
-          "SECRET_HASH" => get_secret_hash(email)
-        }
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::NotAuthorizedException,
-      Aws::CognitoIdentityProvider::Errors::UserNotConfirmedException => e
-        raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.admin_initiate_auth(
+      user_pool_id: @config.user_pool_id,
+      client_id: @config.client_id,
+      auth_flow: "ADMIN_USER_PASSWORD_AUTH",
+      auth_parameters: {
+        "USERNAME" => email,
+        "PASSWORD" => password,
+        "SECRET_HASH" => get_secret_hash(email)
+      }
+    )
 
     if response.challenge_name.nil?
       return get_auth_result(response)
@@ -156,83 +141,78 @@ class Auth::CognitoAdapter
       # session should be passed as it is to the next AdminRespondToAuthChallenge API call.
       session: response.session
     }
+  rescue Aws::CognitoIdentityProvider::Errors::NotAuthorizedException,
+    Aws::CognitoIdentityProvider::Errors::UserNotConfirmedException => e
+      raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ResendConfirmationCode.html
   def resend_verification_code(email)
-    begin
-      @client.resend_confirmation_code(
-        client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
-        username: email
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    @client.resend_confirmation_code(
+      client_id: @config.client_id,
+      secret_hash: get_secret_hash(email),
+      username: email
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   def respond_to_auth_challenge(code, challenge = {})
-    begin
-      response = @client.admin_respond_to_auth_challenge(
-        client_id: @config.client_id,
-        user_pool_id: @config.user_pool_id,
-        challenge_name: "SOFTWARE_TOKEN_MFA",
-        session: challenge[:session],
-        challenge_responses: {
-          "SECRET_HASH" => get_secret_hash(challenge[:email]),
-          "SOFTWARE_TOKEN_MFA_CODE" => code,
-          "USERNAME" => challenge[:email]
-        }
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.admin_respond_to_auth_challenge(
+      client_id: @config.client_id,
+      user_pool_id: @config.user_pool_id,
+      challenge_name: "SOFTWARE_TOKEN_MFA",
+      session: challenge[:session],
+      challenge_responses: {
+        "SECRET_HASH" => get_secret_hash(challenge[:email]),
+        "SOFTWARE_TOKEN_MFA_CODE" => code,
+        "USERNAME" => challenge[:email]
+      }
+    )
 
     get_auth_result(response)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ConfirmSignUp.html
   def verify_account(email, code)
-    begin
-      @client.confirm_sign_up(
-        client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
-        username: email,
-        confirmation_code: code
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::CodeMismatchException,
-      Aws::CognitoIdentityProvider::Errors::ExpiredCodeException => e
-        raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    @client.confirm_sign_up(
+      client_id: @config.client_id,
+      secret_hash: get_secret_hash(email),
+      username: email,
+      confirmation_code: code
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::CodeMismatchException,
+    Aws::CognitoIdentityProvider::Errors::ExpiredCodeException => e
+      raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   def associate_software_token(access_token)
-    begin
-      response = @client.associate_software_token(
-        access_token: access_token
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    response = @client.associate_software_token(
+      access_token: access_token
+    )
 
     response.secret_code
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_VerifySoftwareToken.html
   def verify_software_token(code, access_token)
-    begin
-      response = @client.verify_software_token(
-        access_token: access_token,
-        user_code: code
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::EnableSoftwareTokenMFAException => e
-      raise to_auth_error(e)
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
-
+    response = @client.verify_software_token(
+      access_token: access_token,
+      user_code: code
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::EnableSoftwareTokenMFAException => e
+    raise to_auth_error(e)
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
+  else
     unless response.status == "SUCCESS"
       raise Auth::Errors::InvalidSoftwareToken
     end
@@ -251,18 +231,16 @@ class Auth::CognitoAdapter
   end
 
   def disable_software_token(uid)
-    begin
-      @client.admin_set_user_mfa_preference(
-        user_pool_id: @config.user_pool_id,
-        username: uid,
-        software_token_mfa_settings: {
-          enabled: false,
-          preferred_mfa: false
-        }
-      )
-    rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
-      raise Auth::Errors::ProviderError.new(e.message)
-    end
+    @client.admin_set_user_mfa_preference(
+      user_pool_id: @config.user_pool_id,
+      username: uid,
+      software_token_mfa_settings: {
+        enabled: false,
+        preferred_mfa: false
+      }
+    )
+  rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
+    raise Auth::Errors::ProviderError.new(e.message)
   end
 
   private
