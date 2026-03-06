@@ -26,7 +26,7 @@ class Auth::CognitoAdapter
     begin
       response = @client.sign_up(
         client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
+        secret_hash: secret_hash(email),
         username: email,
         password: password,
         user_attributes: [
@@ -59,7 +59,7 @@ class Auth::CognitoAdapter
     begin
       response = @client.forgot_password(
         client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
+        secret_hash: secret_hash(email),
         username: email
       )
     rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
@@ -76,7 +76,7 @@ class Auth::CognitoAdapter
     begin
       @client.confirm_forgot_password(
         client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
+        secret_hash: secret_hash(email),
         username: email,
         confirmation_code: code,
         password: password
@@ -131,7 +131,7 @@ class Auth::CognitoAdapter
         auth_parameters: {
           "USERNAME" => email,
           "PASSWORD" => password,
-          "SECRET_HASH" => get_secret_hash(email)
+          "SECRET_HASH" => secret_hash(email)
         }
       )
     rescue Aws::CognitoIdentityProvider::Errors::NotAuthorizedException,
@@ -142,7 +142,7 @@ class Auth::CognitoAdapter
     end
 
     if response.challenge_name.nil?
-      return get_auth_result(response)
+      return auth_result(response)
     end
 
     {
@@ -163,7 +163,7 @@ class Auth::CognitoAdapter
     begin
       @client.resend_confirmation_code(
         client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
+        secret_hash: secret_hash(email),
         username: email
       )
     rescue Aws::CognitoIdentityProvider::Errors::ServiceError => e
@@ -179,7 +179,7 @@ class Auth::CognitoAdapter
         challenge_name: "SOFTWARE_TOKEN_MFA",
         session: challenge[:session],
         challenge_responses: {
-          "SECRET_HASH" => get_secret_hash(challenge[:email]),
+          "SECRET_HASH" => secret_hash(challenge[:email]),
           "SOFTWARE_TOKEN_MFA_CODE" => code,
           "USERNAME" => challenge[:email]
         }
@@ -188,7 +188,7 @@ class Auth::CognitoAdapter
       raise Auth::Errors::ProviderError.new(e.message)
     end
 
-    get_auth_result(response)
+    auth_result(response)
   end
 
   # https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_ConfirmSignUp.html
@@ -196,7 +196,7 @@ class Auth::CognitoAdapter
     begin
       @client.confirm_sign_up(
         client_id: @config.client_id,
-        secret_hash: get_secret_hash(email),
+        secret_hash: secret_hash(email),
         username: email,
         confirmation_code: code
       )
@@ -267,21 +267,21 @@ class Auth::CognitoAdapter
 
   private
     # https://docs.aws.amazon.com/sdk-for-ruby/v3/api/Aws/CognitoIdentityProvider/Types/AuthenticationResultType.html
-    def get_auth_result(response)
+    def auth_result(response)
       {
         provider: @@provider_name,
-        uid: get_sub_from_id_token(response.authentication_result.id_token),
+        uid: sub_from_id_token(response.authentication_result.id_token),
         access_token: response.authentication_result.access_token
       }
     end
 
-    def get_secret_hash(username)
+    def secret_hash(username)
       message = username + @config.client_id
       key = @config.client_secret
       Base64.strict_encode64(OpenSSL::HMAC.digest("sha256", key, message))
     end
 
-    def get_sub_from_id_token(id_token)
+    def sub_from_id_token(id_token)
       JWT.decode(id_token, nil, false)[0]["sub"]
     end
 
