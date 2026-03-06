@@ -9,7 +9,6 @@ class User < ApplicationRecord
   enum :mfa_preference, { opt_out: 0, software_token: 1 }, validate: { allow_nil: true }
 
   # == Relationships ========================================================
-  has_many :tasks
 
   # == Validations ==========================================================
   validates :provider, presence: true
