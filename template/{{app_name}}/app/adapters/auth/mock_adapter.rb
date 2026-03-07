@@ -63,7 +63,7 @@ class Auth::MockAdapter
     {
       uid: uid,
       provider: "mock",
-      token: generate_token(email)
+      access_token: generate_token(email)
     }
   end
 
@@ -93,7 +93,7 @@ class Auth::MockAdapter
     {
       uid: @uid_generator.call,
       provider: "mock",
-      token: generate_token("challenge-user@example.com")
+      access_token: generate_token("challenge-user@example.com")
     }
   end
 
